@@ -7,30 +7,31 @@ namespace App\Modules\Security\Models;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class LoginAttempt extends Model
 {
-    // Points to the central login_activities table (no separate login_attempts table).
-    protected $table = 'login_activities';
+    use SoftDeletes;
 
     public $timestamps = false;
 
     protected $fillable = [
         'user_id',
-        'identifier',   // email / phone / code
-        'method',
+        'email',
         'ip_address',
         'user_agent',
         'is_success',
         'failure_reason',
-        'created_at',
+        'system_info',
+        'attempted_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'is_success' => 'bool',
-            'created_at' => 'datetime',
+            'is_success'   => 'bool',
+            'system_info'  => 'json',
+            'attempted_at' => 'datetime',
         ];
     }
 
@@ -39,11 +40,11 @@ class LoginAttempt extends Model
         return $this->belongsTo(User::class);
     }
 
-    public static function getFailedAttempts(string $identifier, int $minutes = 30): int
+    public static function getFailedAttempts(string $email, int $minutes = 30): int
     {
-        return self::where('identifier', $identifier)
+        return self::where('email', $email)
             ->where('is_success', false)
-            ->where('created_at', '>=', now()->subMinutes($minutes))
+            ->where('attempted_at', '>=', now()->subMinutes($minutes))
             ->count();
     }
 
@@ -51,7 +52,7 @@ class LoginAttempt extends Model
     {
         return self::where('ip_address', $ip)
             ->where('is_success', false)
-            ->where('created_at', '>=', now()->subMinutes($minutes))
+            ->where('attempted_at', '>=', now()->subMinutes($minutes))
             ->count();
     }
 }

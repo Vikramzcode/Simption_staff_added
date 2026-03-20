@@ -55,12 +55,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | IP Whitelisting
+    | Geofence Protection
     |--------------------------------------------------------------------------
     */
-    'ip_whitelist' => [
-        'enabled'     => env('IP_WHITELIST_ENABLED', false),
-        'allowed_ips' => array_filter(explode(',', env('IP_WHITELIST_IPS', ''))),
+    'geofence' => [
+        'enabled'       => env('GEOFENCE_ENABLED', true),
+        'center_lat'    => (float) env('GEOFENCE_CENTER_LAT', 0),
+        'center_lng'    => (float) env('GEOFENCE_CENTER_LNG', 0),
+        'radius_meters' => (int) env('GEOFENCE_RADIUS_METERS', 20037500),
+        'max_accuracy_meters' => (int) env('GEOFENCE_MAX_ACCURACY_METERS', 120),
+        'max_drift_meters' => (int) env('GEOFENCE_MAX_DRIFT_METERS', 750),
     ],
 
     /*
@@ -83,5 +87,14 @@ return [
         'retention_days'       => env('AUDIT_RETENTION_DAYS', 90),
         'log_successful_logins' => env('AUDIT_LOG_SUCCESSFUL_LOGINS', true),
         'log_failed_logins'    => env('AUDIT_LOG_FAILED_LOGINS', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Integration Gates
+    |--------------------------------------------------------------------------
+    */
+    'integration' => [
+        'use_geofence_gate' => env('USE_GEOFENCE_GATE', false),
     ],
 ];

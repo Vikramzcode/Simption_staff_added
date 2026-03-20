@@ -18,6 +18,9 @@ class LoginActivity extends Model
         'failure_reason',
         'ip_address',
         'user_agent',
+        'latitude',
+        'longitude',
+        'geo_accuracy_meters',
         'created_at',
     ];
 
@@ -25,6 +28,9 @@ class LoginActivity extends Model
     {
         return [
             'is_success' => 'bool',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'geo_accuracy_meters' => 'float',
             'created_at' => 'datetime',
         ];
     }

@@ -8,6 +8,7 @@ use App\Mail\LoginOtpMail;
 use App\Models\LoginActivity;
 use App\Models\User;
 use App\Models\UserSession;
+use App\Modules\Security\Models\LoginAttempt as SecurityLoginAttempt;
 use App\Services\SmsService;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Auth\Pages\Login as BaseLogin;
@@ -43,6 +44,14 @@ class Login extends BaseLogin
     public string $twoFactorError  = '';
     public string $twoFactorMethod = ''; // 'email_otp' | 'mobile_otp' | 'static_code'
     public string $twoFactorHint   = ''; // masked destination shown to user
+    public string $geoCaptureId    = '';
+
+    /**
+     * Cached verified geo payload for this auth request.
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $verifiedGeoPayload = null;
 
     public function getHeading(): string
     {
@@ -117,6 +126,8 @@ class Login extends BaseLogin
         $email    = (string) ($data['email'] ?? '');
         $password = (string) ($data['password'] ?? '');
 
+        $this->assertGeoFenceVerified();
+
         $this->checkAccountLockout($email, 'data.email');
 
         // ── Manually verify credentials WITHOUT touching the session ──
@@ -173,6 +184,7 @@ class Login extends BaseLogin
         // ── No 2FA — create session and log in now ────────────────────
         Filament::auth()->login($user, remember: false);
         $this->afterSuccessfulLogin($user, method: 'password', identifier: $email);
+        $this->consumeGeoCapture();
         session()->regenerate();
 
         return app(\Filament\Auth\Http\Responses\Contracts\LoginResponse::class);
@@ -331,6 +343,7 @@ class Login extends BaseLogin
         $this->clearFailedAttempts($user->email);
         Filament::auth()->login($user, remember: false);
         $this->afterSuccessfulLogin($user, method: 'password+2fa', identifier: $user->email);
+        $this->consumeGeoCapture();
         session()->regenerate();
 
         return app(\Filament\Auth\Http\Responses\Contracts\LoginResponse::class);
@@ -555,11 +568,77 @@ class Login extends BaseLogin
     }
 
     // ──────────────────────────────────────────────────────────────────
+    // GEO-FENCE GUARD
+    // ──────────────────────────────────────────────────────────────────
+
+    private function assertGeoFenceVerified(): void
+    {
+        $captureId = trim($this->geoCaptureId);
+
+        if ($captureId === '') {
+            throw ValidationException::withMessages([
+                'data.email' => 'Location verification is required before sign in.',
+            ]);
+        }
+
+        $payload = Cache::get($this->geoCaptureCacheKey($captureId));
+
+        if (! is_array($payload) || ! ($payload['allowed'] ?? false)) {
+            throw ValidationException::withMessages([
+                'data.email' => 'Location verification expired. Please allow location and try again.',
+            ]);
+        }
+
+        if (($payload['session_id'] ?? null) !== session()->getId()) {
+            throw ValidationException::withMessages([
+                'data.email' => 'Location verification is invalid for this browser session.',
+            ]);
+        }
+
+        if (($payload['ua_hash'] ?? null) !== $this->userAgentHash()) {
+            throw ValidationException::withMessages([
+                'data.email' => 'Location verification does not match this browser fingerprint.',
+            ]);
+        }
+
+        $capturedAtMs = (int) ($payload['captured_at_ms'] ?? 0);
+        $nowMs        = (int) floor(microtime(true) * 1000);
+
+        if ($capturedAtMs <= 0 || abs($nowMs - $capturedAtMs) > 120000) {
+            throw ValidationException::withMessages([
+                'data.email' => 'Location verification is too old. Please retry.',
+            ]);
+        }
+
+        $this->verifiedGeoPayload = $payload;
+    }
+
+    private function consumeGeoCapture(): void
+    {
+        $captureId = trim($this->geoCaptureId);
+
+        if ($captureId === '') {
+            return;
+        }
+
+        Cache::forget($this->geoCaptureCacheKey($captureId));
+        $this->geoCaptureId = '';
+        $this->verifiedGeoPayload = null;
+    }
+
+    private function geoCaptureCacheKey(string $captureId): string
+    {
+        return 'auth:geo:capture:' . tenant('id') . ':' . $captureId;
+    }
+
+    // ──────────────────────────────────────────────────────────────────
     // POST-LOGIN ACTIONS
     // ──────────────────────────────────────────────────────────────────
 
     private function afterSuccessfulLogin(User $user, string $method, string $identifier): void
     {
+        $geo = $this->verifiedGeoPayload;
+
         $user->forceFill([
             'last_login_at' => Carbon::now(),
             'last_login_ip' => request()->ip(),
@@ -573,13 +652,25 @@ class Login extends BaseLogin
             'method'           => $method,
             'ip_address'       => request()->ip(),
             'user_agent'       => request()->userAgent(),
+            'login_latitude'   => $geo['latitude'] ?? null,
+            'login_longitude'  => $geo['longitude'] ?? null,
+            'last_latitude'    => $geo['latitude'] ?? null,
+            'last_longitude'   => $geo['longitude'] ?? null,
+            'last_geo_accuracy_meters' => $geo['accuracy_meters'] ?? null,
+            'last_geo_checked_at' => now(),
             'logged_in_at'     => Carbon::now(),
             'last_activity_at' => Carbon::now(),
         ]);
 
         activity()
             ->causedBy($user)
-            ->withProperties(['method' => $method, 'ip' => request()->ip()])
+            ->withProperties([
+                'method' => $method,
+                'ip' => request()->ip(),
+                'latitude' => $geo['latitude'] ?? null,
+                'longitude' => $geo['longitude'] ?? null,
+                'geo_accuracy_meters' => $geo['accuracy_meters'] ?? null,
+            ])
             ->log('login');
     }
 
@@ -597,8 +688,31 @@ class Login extends BaseLogin
             'is_success'     => $success,
             'failure_reason' => $reason,
             'ip_address'     => request()->ip(),
-            'user_agent'     => mb_substr((string) request()->userAgent(), 0, 500),
+            'user_agent'     => request()->userAgent(),
+            'latitude'       => $this->verifiedGeoPayload['latitude'] ?? null,
+            'longitude'      => $this->verifiedGeoPayload['longitude'] ?? null,
+            'geo_accuracy_meters' => $this->verifiedGeoPayload['accuracy_meters'] ?? null,
             'created_at'     => Carbon::now(),
         ]);
+
+        SecurityLoginAttempt::create([
+            'user_id'        => $user?->id,
+            'email'          => $identifier,
+            'ip_address'     => request()->ip(),
+            'user_agent'     => request()->userAgent(),
+            'is_success'     => $success,
+            'failure_reason' => $reason,
+            'system_info'    => [
+                'latitude' => $this->verifiedGeoPayload['latitude'] ?? null,
+                'longitude' => $this->verifiedGeoPayload['longitude'] ?? null,
+                'accuracy_meters' => $this->verifiedGeoPayload['accuracy_meters'] ?? null,
+            ],
+            'attempted_at'   => Carbon::now(),
+        ]);
+    }
+
+    private function userAgentHash(): string
+    {
+        return hash('sha256', (string) request()->userAgent());
     }
 }

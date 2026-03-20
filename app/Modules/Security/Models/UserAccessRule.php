@@ -14,7 +14,6 @@ class UserAccessRule extends Model
         'user_id',
         'name',
         'description',
-        'allowed_ip_addresses',
         'time_restrictions',
         'allowed_categories',
         'allow_multiple_sessions',
@@ -26,7 +25,6 @@ class UserAccessRule extends Model
     protected function casts(): array
     {
         return [
-            'allowed_ip_addresses'   => 'json',
             'time_restrictions'      => 'json',
             'allowed_categories'     => 'json',
             'allow_multiple_sessions' => 'bool',
@@ -38,19 +36,6 @@ class UserAccessRule extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function isIpAllowed(string $ip): bool
-    {
-        if (! $this->is_active) {
-            return false;
-        }
-
-        if (empty($this->allowed_ip_addresses)) {
-            return true;
-        }
-
-        return in_array($ip, (array) $this->allowed_ip_addresses);
     }
 
     public function isAccessAllowedAtTime(\DateTime $time = null): bool

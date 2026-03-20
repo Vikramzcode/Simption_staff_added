@@ -188,6 +188,49 @@
                             setTimeout(() => { bar.style.width = '0'; }, 300);
                         }, 150);
                     });
+
+                    // ── Geo displacement heartbeat ──────────────────────────
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+                    const sendGeoHeartbeat = () => {
+                        if (!navigator.geolocation || !csrfToken) {
+                            return;
+                        }
+
+                        navigator.geolocation.getCurrentPosition(async (position) => {
+                            try {
+                                const response = await fetch('/panel/security/geofence/ping', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': csrfToken,
+                                    },
+                                    body: JSON.stringify({
+                                        latitude: position.coords.latitude,
+                                        longitude: position.coords.longitude,
+                                        accuracy_meters: position.coords.accuracy,
+                                    }),
+                                });
+
+                                if (!response.ok) {
+                                    window.location.assign('/admin/login');
+                                }
+                            } catch (_) {
+                                // Ignore transient heartbeat network errors.
+                            }
+                        }, () => {
+                            // Ignore denied geolocation during active session;
+                            // server-side checks continue on next successful heartbeat.
+                        }, {
+                            enableHighAccuracy: false,
+                            timeout: 10000,
+                            maximumAge: 60000,
+                        });
+                    };
+
+                    sendGeoHeartbeat();
+                    setInterval(sendGeoHeartbeat, 120000);
                 }
             };
         }

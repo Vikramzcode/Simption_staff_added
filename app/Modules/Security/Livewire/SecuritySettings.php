@@ -27,7 +27,12 @@ class SecuritySettings extends Component
 
     // ── Access control settings ─────────────────────────────────────────────
     public bool $time_restriction_enabled = false;
-    public bool $ip_whitelist_enabled     = false;
+    public bool $geofence_enabled         = true;
+    public string $geofence_center_lat    = '0';
+    public string $geofence_center_lng    = '0';
+    public int $geofence_radius_meters    = 20037500;
+    public int $geofence_max_accuracy_meters = 120;
+    public int $geofence_max_drift_meters = 750;
 
     // ── 2FA settings ────────────────────────────────────────────────────────
     public bool   $twofa_enabled = false;
@@ -52,7 +57,12 @@ class SecuritySettings extends Component
         $this->session_timeout_enabled    = $settings->session_timeout_enabled;
         $this->session_timeout_minutes    = $settings->session_timeout_minutes;
         $this->time_restriction_enabled   = $settings->time_restriction_enabled;
-        $this->ip_whitelist_enabled       = $settings->ip_whitelist_enabled;
+        $this->geofence_enabled           = $settings->geofence_enabled;
+        $this->geofence_center_lat        = (string) $settings->geofence_center_lat;
+        $this->geofence_center_lng        = (string) $settings->geofence_center_lng;
+        $this->geofence_radius_meters     = (int) $settings->geofence_radius_meters;
+        $this->geofence_max_accuracy_meters = (int) ($settings->geofence_max_accuracy_meters ?? 120);
+        $this->geofence_max_drift_meters  = (int) ($settings->geofence_max_drift_meters ?? 750);
         $this->device_fingerprint_enabled = $settings->device_fingerprint_enabled;
 
         // Load 2FA config from central DB
@@ -99,6 +109,11 @@ class SecuritySettings extends Component
             'captcha_trigger_attempts'  => 'required|integer|min:1|max:20',
             'lockout_duration_minutes'  => 'required|integer|min:1|max:1440',
             'session_timeout_minutes'   => 'required|integer|min:5|max:1440',
+            'geofence_center_lat'       => 'required|numeric|between:-90,90',
+            'geofence_center_lng'       => 'required|numeric|between:-180,180',
+            'geofence_radius_meters'    => 'required|integer|min:50|max:20037500',
+            'geofence_max_accuracy_meters' => 'required|integer|min:5|max:2000',
+            'geofence_max_drift_meters' => 'required|integer|min:50|max:50000',
         ]);
 
         // Save login/session/access settings
@@ -111,7 +126,12 @@ class SecuritySettings extends Component
             'session_timeout_enabled'    => $this->session_timeout_enabled,
             'session_timeout_minutes'    => $this->session_timeout_minutes,
             'time_restriction_enabled'   => $this->time_restriction_enabled,
-            'ip_whitelist_enabled'       => $this->ip_whitelist_enabled,
+            'geofence_enabled'           => $this->geofence_enabled,
+            'geofence_center_lat'        => (float) $this->geofence_center_lat,
+            'geofence_center_lng'        => (float) $this->geofence_center_lng,
+            'geofence_radius_meters'     => $this->geofence_radius_meters,
+            'geofence_max_accuracy_meters' => $this->geofence_max_accuracy_meters,
+            'geofence_max_drift_meters'  => $this->geofence_max_drift_meters,
             'device_fingerprint_enabled' => $this->device_fingerprint_enabled,
         ]);
 

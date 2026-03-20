@@ -44,14 +44,16 @@ class LoginAttempts extends Component
         };
 
         $attempts = LoginAttempt::with('user')
-            ->where('created_at', '>=', $since)
+            ->where('attempted_at', '>=', $since)
             ->when($this->search, fn ($q) => $q->where(function ($q) {
-                $q->where('identifier', 'like', '%' . $this->search . '%')
-                  ->orWhere('ip_address', 'like', '%' . $this->search . '%');
+                $q->where('email', 'like', '%' . $this->search . '%')
+                                    ->orWhere('ip_address', 'like', '%' . $this->search . '%')
+                                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(system_info, '$.latitude')) like ?", ['%' . $this->search . '%'])
+                                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(system_info, '$.longitude')) like ?", ['%' . $this->search . '%']);
             }))
             ->when($this->filter === 'failed', fn ($q) => $q->where('is_success', false))
             ->when($this->filter === 'success', fn ($q) => $q->where('is_success', true))
-            ->latest('created_at')
+            ->latest('attempted_at')
             ->paginate(20);
 
         return view('livewire.modules.security.login-attempts', compact('attempts'));

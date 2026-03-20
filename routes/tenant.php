@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\RequirePanelAuth;
+use App\Http\Controllers\Security\GeoFenceController;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -26,6 +27,9 @@ Route::middleware([
     PreventAccessFromCentralDomains::class,
 ])->group(function () {
     Route::get('/', fn () => redirect('/admin/login'));
+    Route::get('/security/branding', [GeoFenceController::class, 'branding'])->name('security.branding');
+    Route::post('/security/geofence/challenge', [GeoFenceController::class, 'challenge'])->name('security.geofence.challenge');
+    Route::post('/security/geofence/check', [GeoFenceController::class, 'check'])->name('security.geofence.check');
 });
 
 // ── Protected panel routes (/panel/*) ────────────────────────────────────────
@@ -46,6 +50,7 @@ Route::middleware([
     Route::get('/security',               \App\Modules\Security\Livewire\SecurityCenter::class)->name('security.center');
     Route::get('/security/login-attempts', \App\Modules\Security\Livewire\LoginAttempts::class)->name('security.login-attempts');
     Route::get('/security/settings',      \App\Modules\Security\Livewire\SecuritySettings::class)->name('security.settings');
+    Route::post('/security/geofence/ping', [GeoFenceController::class, 'ping'])->name('security.geofence.ping');
 
     // ── Module Marketplace (Phase 3) ──────────────────────────────────────────
     // Route::get('/modules',            \App\Livewire\Panel\Modules\Marketplace::class)->name('modules.marketplace');

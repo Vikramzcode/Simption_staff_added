@@ -27,13 +27,13 @@ class LoginSecurityService
     ): LoginAttempt {
         return LoginAttempt::create([
             'user_id'        => User::where('email', $email)->value('id'),
-            'identifier'     => $email,
-            'method'         => 'password',
+            'email'          => $email,
             'ip_address'     => $ip,
-            'user_agent'     => $userAgent ? mb_substr($userAgent, 0, 500) : null,
+            'user_agent'     => $userAgent,
             'is_success'     => $success,
             'failure_reason' => $failureReason,
-            'created_at'     => now(),
+            'system_info'    => $systemInfo,
+            'attempted_at'   => now(),
         ]);
     }
 
@@ -51,7 +51,7 @@ class LoginSecurityService
         return false;
     }
 
-    public function recordFailedAttempt(User $user): void
+    public function recordFailedAttempt(User $user, string $ip): void
     {
         $user->increment('failed_login_attempts');
         $user->update(['last_failed_attempt' => now()]);

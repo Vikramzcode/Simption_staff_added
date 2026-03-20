@@ -9,7 +9,7 @@ use App\Modules\Security\Models\UserAccessRule;
 
 class AccessControlService
 {
-    public function canUserAccess(User $user, string $ip, ?string $category = null): array
+    public function canUserAccess(User $user, ?string $category = null): array
     {
         if (! $user->is_active) {
             return ['allowed' => false, 'reason' => 'User account is inactive'];
@@ -21,10 +21,6 @@ class AccessControlService
 
         if (! $accessRule) {
             return ['allowed' => true, 'reason' => 'No restrictions applied'];
-        }
-
-        if (! $accessRule->isIpAllowed($ip)) {
-            return ['allowed' => false, 'reason' => 'IP address not whitelisted'];
         }
 
         if (! $accessRule->isAccessAllowedAtTime()) {

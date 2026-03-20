@@ -1,8 +1,7 @@
 <x-filament-panels::page.simple>
     @php
-        $tenant = tenant();
-        $logo   = $tenant->getLogoUrl() ?? null;
-        $name   = $tenant->name ?? 'Simption School';
+        $logo = null;
+        $name = 'School Portal';
     @endphp
 
     {{-- ═══════════════════════════════════════
@@ -13,16 +12,11 @@
         {{-- SCHOOL IDENTITY ZONE --}}
         <div class="smp-login__identity">
             <div class="smp-login__logo-wrap">
-                @if($logo)
-                    <img src="{{ $logo }}" alt="{{ $name }}" width="56" height="56"
-                         loading="eager" decoding="async" class="smp-login__school-logo">
-                @else
-                    <div class="smp-login__avatar" aria-hidden="true">
-                        {{ mb_strtoupper(mb_substr($name, 0, 1)) }}
-                    </div>
-                @endif
+                <img id="smp-brand-logo" src="" alt="" width="56" height="56"
+                     loading="eager" decoding="async" class="smp-login__school-logo hidden">
+                <div id="smp-brand-avatar" class="smp-login__avatar" aria-hidden="true">S</div>
             </div>
-            <h1 class="smp-login__school-name">{{ $name }}</h1>
+            <h1 id="smp-brand-name" class="smp-login__school-name">{{ $name }}</h1>
             <span class="smp-login__portal-badge">
                 <svg width="9" height="9" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/>
@@ -37,6 +31,32 @@
             <span class="smp-login__divider-text">Sign in to continue</span>
             <div class="smp-login__divider-line"></div>
         </div>
+
+        <div id="smp-geo-status"
+             class="mb-3 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-700">
+            Verifying your location...
+        </div>
+
+        <input type="hidden" id="smp-geo-capture-id" wire:model="geoCaptureId">
+        <input type="hidden" id="smp-geo-challenge-id">
+        <input type="hidden" id="smp-geo-challenge-nonce">
+
+        @if(config('app.debug'))
+        {{-- DEV ONLY: Manual coordinate override for testing geofence --}}
+        <div id="smp-geo-dev" class="mb-3 p-3 rounded-lg border border-dashed border-violet-300 bg-violet-50/50">
+            <div class="flex items-center gap-1.5 mb-2">
+                <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" class="text-violet-500"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                <span class="text-[10px] font-bold text-violet-600 uppercase tracking-wider">Dev: Geofence Test</span>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" id="smp-dev-lat" placeholder="Latitude" class="w-1/2 px-2 py-1.5 text-xs rounded border border-violet-200 bg-white font-mono focus:outline-none focus:border-violet-400">
+                <input type="text" id="smp-dev-lng" placeholder="Longitude" class="w-1/2 px-2 py-1.5 text-xs rounded border border-violet-200 bg-white font-mono focus:outline-none focus:border-violet-400">
+            </div>
+            <button type="button" id="smp-dev-geo-btn" class="mt-2 w-full px-3 py-1.5 text-[11px] font-semibold rounded bg-violet-500 text-white hover:bg-violet-600 transition-colors">
+                Test with these coordinates
+            </button>
+        </div>
+        @endif
 
         {{-- FORM (user_type + email + password + submit) --}}
         {{ $this->content }}
@@ -55,12 +75,9 @@
                 Back
             </button>
             <div class="smp-2fa__school-chip">
-                @if($logo)
-                    <img src="{{ $logo }}" alt="{{ $name }}" width="18" height="18" class="smp-2fa__chip-logo">
-                @else
-                    <div class="smp-2fa__chip-avatar">{{ mb_strtoupper(mb_substr($name, 0, 1)) }}</div>
-                @endif
-                <span>{{ $name }}</span>
+                <img id="smp-brand-chip-logo" src="" alt="" width="18" height="18" class="smp-2fa__chip-logo hidden">
+                <div id="smp-brand-chip-avatar" class="smp-2fa__chip-avatar">S</div>
+                <span id="smp-brand-chip-name">{{ $name }}</span>
             </div>
         </div>
 
@@ -275,6 +292,208 @@
                     }
                 }
             }));
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const geoStatus = document.getElementById('smp-geo-status');
+            const captureInput = document.getElementById('smp-geo-capture-id');
+            const challengeIdInput = document.getElementById('smp-geo-challenge-id');
+            const challengeNonceInput = document.getElementById('smp-geo-challenge-nonce');
+            const submitButton = document.querySelector('button[type="submit"]');
+
+            const nameEl = document.getElementById('smp-brand-name');
+            const chipNameEl = document.getElementById('smp-brand-chip-name');
+            const logoEl = document.getElementById('smp-brand-logo');
+            const chipLogoEl = document.getElementById('smp-brand-chip-logo');
+            const avatarEl = document.getElementById('smp-brand-avatar');
+            const chipAvatarEl = document.getElementById('smp-brand-chip-avatar');
+
+            if (!geoStatus || !captureInput || !challengeIdInput || !challengeNonceInput || !submitButton) {
+                return;
+            }
+
+            const disableSubmit = (message) => {
+                submitButton.disabled = true;
+                submitButton.classList.add('opacity-60', 'cursor-not-allowed');
+                geoStatus.textContent = message;
+                geoStatus.className = 'mb-3 px-3 py-2 rounded-lg border border-red-200 bg-red-50 text-[11px] font-medium text-red-700';
+            };
+
+            const enableSubmit = (message) => {
+                submitButton.disabled = false;
+                submitButton.classList.remove('opacity-60', 'cursor-not-allowed');
+                geoStatus.textContent = message;
+                geoStatus.className = 'mb-3 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-[11px] font-medium text-emerald-700';
+            };
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                || document.querySelector('input[name="_token"]')?.value;
+
+            const setBranding = (branding) => {
+                const schoolName = (branding?.name || 'School Portal').trim();
+                const logoUrl = (branding?.logo_url || '').trim();
+                const initial = schoolName.charAt(0).toUpperCase() || 'S';
+
+                if (nameEl) nameEl.textContent = schoolName;
+                if (chipNameEl) chipNameEl.textContent = schoolName;
+                if (avatarEl) avatarEl.textContent = initial;
+                if (chipAvatarEl) chipAvatarEl.textContent = initial;
+
+                if (logoUrl) {
+                    if (logoEl) {
+                        logoEl.src = logoUrl;
+                        logoEl.alt = schoolName;
+                        logoEl.classList.remove('hidden');
+                    }
+                    if (chipLogoEl) {
+                        chipLogoEl.src = logoUrl;
+                        chipLogoEl.alt = schoolName;
+                        chipLogoEl.classList.remove('hidden');
+                    }
+                    if (avatarEl) avatarEl.classList.add('hidden');
+                    if (chipAvatarEl) chipAvatarEl.classList.add('hidden');
+                }
+            };
+
+            const fetchBranding = async () => {
+                try {
+                    const response = await fetch('/security/branding', {
+                        method: 'GET',
+                        headers: { Accept: 'application/json' },
+                    });
+
+                    if (!response.ok) {
+                        return;
+                    }
+
+                    const payload = await response.json();
+                    setBranding(payload);
+                } catch (_) {
+                    // Keep static fallback when branding API fails.
+                }
+            };
+
+            const fetchChallenge = async () => {
+                const response = await fetch('/security/geofence/challenge', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({ seed: Date.now() }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('challenge_failed');
+                }
+
+                const payload = await response.json();
+
+                if (!payload.challenge_id || !payload.nonce) {
+                    throw new Error('challenge_invalid');
+                }
+
+                challengeIdInput.value = payload.challenge_id;
+                challengeNonceInput.value = payload.nonce;
+            };
+
+            const sendGeoCheck = async (lat, lng, accuracy) => {
+                const response = await fetch('/security/geofence/check', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        challenge_id: challengeIdInput.value,
+                        nonce: challengeNonceInput.value,
+                        latitude: lat,
+                        longitude: lng,
+                        accuracy_meters: accuracy,
+                        captured_at_ms: Date.now(),
+                    }),
+                });
+
+                const payload = await response.json();
+
+                if (payload.allow && payload.capture_id) {
+                    captureInput.value = payload.capture_id;
+                    captureInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    enableSubmit(payload.message || 'Location verified.');
+                    return;
+                }
+
+                disableSubmit(payload.message || 'Login denied: location is outside the allowed zone.');
+            };
+
+            // ── Dev coordinate override ──────────────────────────────────
+            const devBtn = document.getElementById('smp-dev-geo-btn');
+            const devLat = document.getElementById('smp-dev-lat');
+            const devLng = document.getElementById('smp-dev-lng');
+
+            if (devBtn && devLat && devLng) {
+                devBtn.addEventListener('click', async () => {
+                    const lat = parseFloat(devLat.value);
+                    const lng = parseFloat(devLng.value);
+
+                    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                        disableSubmit('Enter valid latitude (-90 to 90) and longitude (-180 to 180).');
+                        return;
+                    }
+
+                    disableSubmit('Testing geofence with dev coordinates...');
+
+                    try {
+                        await fetchChallenge();
+                        await sendGeoCheck(lat, lng, 10);
+                    } catch (_) {
+                        disableSubmit('Geofence check failed. See console for details.');
+                    }
+                });
+            }
+
+            // ── Normal geolocation flow ──────────────────────────────────
+            if (!navigator.geolocation) {
+                disableSubmit('This browser does not support geolocation. Use dev override or enable location.');
+                fetchBranding();
+                return;
+            }
+
+            if (!csrfToken) {
+                disableSubmit('Unable to start location verification. Please refresh and try again.');
+                fetchBranding();
+                return;
+            }
+
+            disableSubmit('Verifying school branding and location...');
+
+            (async () => {
+                await fetchBranding();
+                await fetchChallenge();
+
+                navigator.geolocation.getCurrentPosition(async (position) => {
+                    try {
+                        await sendGeoCheck(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
+                    } catch (_) {
+                        disableSubmit('Could not verify your location. Check your internet and try again.');
+                    }
+                }, (error) => {
+                    console.warn('[Geofence] Geolocation error:', error.code, error.message);
+                    const message = error.code === error.PERMISSION_DENIED
+                        ? 'Location permission was denied. Please allow location access to sign in.'
+                        : 'Could not fetch your location. Use the dev override below or retry.';
+
+                    disableSubmit(message);
+                }, {
+                    enableHighAccuracy: false,
+                    timeout: 15000,
+                    maximumAge: 60000,
+                });
+            })().catch(() => {
+                disableSubmit('Could not initialize secure location verification. Please refresh.');
+            });
         });
     </script>
 

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(netstat -ano)",
+      "Bash(taskkill:*)",
+      "Bash(php artisan:*)"
+    ]
+  }
+}

@@ -14,7 +14,7 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn('users', 'role_type')) {
-                $table->string('role_type', 50)->default('staff')->index()->after('avatar');
+                $table->string('role_type', 50)->default('staff')->after('avatar');
             }
 
             if (! Schema::hasColumn('users', 'role_label')) {
@@ -37,11 +37,21 @@ return new class extends Migration
                 $table->json('allowed_access_times')->nullable()->after('show_login_status');
             }
         });
+
+        if (Schema::hasColumn('users', 'role_type') && ! Schema::hasIndex('users', 'users_role_type_index')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->index('role_type', 'users_role_type_index');
+            });
+        }
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
+            if (Schema::hasIndex('users', 'users_role_type_index')) {
+                $table->dropIndex('users_role_type_index');
+            }
+
             $cols = ['allowed_access_times', 'show_login_status', 'can_login_app',
                      'restrict_access', 'role_label', 'role_type', 'avatar'];
 

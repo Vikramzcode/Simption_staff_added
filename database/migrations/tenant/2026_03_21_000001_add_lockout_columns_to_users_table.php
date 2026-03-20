@@ -9,17 +9,42 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->boolean('is_locked')->default(false)->after('is_active')->index();
-            $table->timestamp('locked_until')->nullable()->after('is_locked');
-            $table->integer('failed_login_attempts')->default(0)->after('locked_until');
-            $table->timestamp('last_failed_attempt')->nullable()->after('failed_login_attempts');
+            if (! Schema::hasColumn('users', 'is_locked')) {
+                $table->boolean('is_locked')->default(false)->after('is_active');
+            }
+
+            if (! Schema::hasColumn('users', 'locked_until')) {
+                $table->timestamp('locked_until')->nullable()->after('is_locked');
+            }
+
+            if (! Schema::hasColumn('users', 'failed_login_attempts')) {
+                $table->integer('failed_login_attempts')->default(0)->after('locked_until');
+            }
+
+            if (! Schema::hasColumn('users', 'last_failed_attempt')) {
+                $table->timestamp('last_failed_attempt')->nullable()->after('failed_login_attempts');
+            }
         });
+
+        if (Schema::hasColumn('users', 'is_locked') && ! Schema::hasIndex('users', 'users_is_locked_index')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->index('is_locked', 'users_is_locked_index');
+            });
+        }
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['is_locked', 'locked_until', 'failed_login_attempts', 'last_failed_attempt']);
+            if (Schema::hasIndex('users', 'users_is_locked_index')) {
+                $table->dropIndex('users_is_locked_index');
+            }
+
+            foreach (['last_failed_attempt', 'failed_login_attempts', 'locked_until', 'is_locked'] as $column) {
+                if (Schema::hasColumn('users', $column)) {
+                    $table->dropColumn($column);
+                }
+            }
         });
     }
 };

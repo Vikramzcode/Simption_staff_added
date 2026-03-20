@@ -23,7 +23,12 @@ return new class extends Migration
                 $table->boolean('session_timeout_enabled')->default(true);
                 $table->integer('session_timeout_minutes')->default(60);
                 $table->boolean('time_restriction_enabled')->default(false);
-                $table->boolean('ip_whitelist_enabled')->default(false);
+                $table->boolean('geofence_enabled')->default(true);
+                $table->decimal('geofence_center_lat', 10, 7)->default(0);
+                $table->decimal('geofence_center_lng', 10, 7)->default(0);
+                $table->unsignedInteger('geofence_radius_meters')->default(20037500);
+                $table->unsignedInteger('geofence_max_accuracy_meters')->default(120);
+                $table->unsignedInteger('geofence_max_drift_meters')->default(750);
                 $table->boolean('device_fingerprint_enabled')->default(false);
                 $table->json('allowed_login_hours')->nullable();
                 $table->timestamps();
@@ -57,7 +62,6 @@ return new class extends Migration
                 $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
                 $table->string('name');
                 $table->text('description')->nullable();
-                $table->json('allowed_ip_addresses')->nullable();
                 $table->json('time_restrictions')->nullable();
                 $table->json('allowed_categories')->nullable();
                 $table->boolean('allow_multiple_sessions')->default(true);
