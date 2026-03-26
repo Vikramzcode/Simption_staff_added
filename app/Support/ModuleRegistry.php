@@ -25,6 +25,7 @@ class ModuleRegistry
     protected static array $catalog = [
         'users'      => \App\Modules\Users\UsersModule::class,
         'security'   => \App\Modules\Security\SecurityModule::class,
+        'staff'      => \App\Modules\Staff\StaffModule::class,
         // 'attendance' => \App\Modules\Attendance\AttendanceModule::class,
         // 'fees'       => \App\Modules\Fees\FeesModule::class,
         // 'exam'       => \App\Modules\Exam\ExamModule::class,

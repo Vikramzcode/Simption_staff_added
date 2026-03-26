@@ -45,6 +45,7 @@ Route::middleware([
 
     // ── Users Module ──────────────────────────────────────────────────────────
     Route::get('/users', \App\Modules\Users\Livewire\UserList::class)->name('users.index');
+    Route::get('/staff', \App\Modules\Staff\Livewire\StaffManagement::class)->name('staff.index');
 
     // ── Security Module ───────────────────────────────────────────────────────
     Route::get('/security',               \App\Modules\Security\Livewire\SecurityCenter::class)->name('security.center');

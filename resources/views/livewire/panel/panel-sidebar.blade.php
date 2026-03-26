@@ -48,6 +48,19 @@
             </x-slot:icon>
         </x-panel.nav-item>
 
+        @php $staffEnabled = \App\Support\ModuleRegistry::isEnabled('staff'); @endphp
+        <x-panel.nav-item
+            :href="$staffEnabled ? '/panel/staff' : '#'"
+            :active="request()->routeIs('panel.staff.*')"
+            label="Staff Management"
+            :badge="$staffEnabled ? null : 'Soon'"
+        >
+            <x-slot:icon>
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M7.5 3.75A2.25 2.25 0 005.25 6v12a2.25 2.25 0 002.25 2.25h9A2.25 2.25 0 0018.75 18V6a2.25 2.25 0 00-2.25-2.25h-9zM9.75 8.25h4.5m-4.5 3h4.5m-4.5 3h3"/>
+            </x-slot:icon>
+        </x-panel.nav-item>
+
         <x-panel.nav-item
             href="#"
             :active="false"
